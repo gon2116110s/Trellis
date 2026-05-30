@@ -22,6 +22,7 @@ vi.mock("inquirer", () => ({
 
 vi.mock("node:child_process", () => ({
   execSync: vi.fn().mockReturnValue(""),
+  execFileSync: vi.fn().mockReturnValue(""),
 }));
 
 // === Imports ===
@@ -31,7 +32,7 @@ import { VERSION } from "../../src/constants/version.js";
 import { DIR_NAMES, FILE_NAMES, PATHS } from "../../src/constants/paths.js";
 import { collectPlatformTemplates } from "../../src/configurators/index.js";
 import { computeHash } from "../../src/utils/template-hash.js";
-import { execSync } from "node:child_process";
+import { execSync, execFileSync } from "node:child_process";
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 const noop = () => {};
@@ -45,14 +46,9 @@ describe("init() integration", () => {
     vi.spyOn(console, "log").mockImplementation(noop);
     vi.spyOn(console, "error").mockImplementation(noop);
     vi.mocked(execSync).mockClear();
-    vi.mocked(execSync).mockImplementation(((cmd: string) => {
-      const expectedPythonCmd =
-        process.platform === "win32" ? "python" : "python3";
-      if (cmd === `${expectedPythonCmd} --version`) {
-        return "Python 3.11.12";
-      }
-      return "";
-    }) as typeof execSync);
+    vi.mocked(execSync).mockReturnValue("");
+    vi.mocked(execFileSync).mockClear();
+    vi.mocked(execFileSync).mockReturnValue("Python 3.11.12");
   });
 
   afterEach(() => {
@@ -588,23 +584,23 @@ describe("init() integration", () => {
   it("#7 passes developer name to init_developer script", async () => {
     await init({ yes: true, user: "testdev" });
 
-    const calls = vi.mocked(execSync).mock.calls;
+    const calls = vi.mocked(execFileSync).mock.calls;
     const match = calls.find(
-      ([cmd]) => typeof cmd === "string" && cmd.includes("init_developer.py"),
+      ([, args]) => Array.isArray(args) && args.some((a: string) => a.includes("init_developer.py")),
     );
     expect(match).toBeDefined();
-    const command = String((match as [unknown])[0]);
+    const [exe, args] = match as [string, string[]];
     const expectedPythonCmd =
       process.platform === "win32" ? "python" : "python3";
-    expect(command).toContain(`${expectedPythonCmd} "`);
-    expect(command).toContain('"testdev"');
+    expect(exe).toBe(expectedPythonCmd);
+    expect(args).toContain("testdev");
   });
 
   it("#7b throws when the selected Python command is below 3.9", async () => {
     // v0.5.7: init now tries a fallback chain (#236). Mock every candidate to
     // return the same too-old version so all candidates fail uniformly.
-    vi.mocked(execSync).mockImplementation(
-      (() => "Python 3.8.18") as typeof execSync,
+    vi.mocked(execFileSync).mockImplementation(
+      (() => "Python 3.8.18") as typeof execFileSync,
     );
 
     await expect(init({ yes: true, claude: true })).rejects.toThrow(
@@ -616,9 +612,9 @@ describe("init() integration", () => {
   it("#7c throws when the selected Python command is missing", async () => {
     // v0.5.7: init now tries a fallback chain (#236). Mock every candidate to
     // throw "not found" so all candidates fail.
-    vi.mocked(execSync).mockImplementation((() => {
+    vi.mocked(execFileSync).mockImplementation((() => {
       throw new Error("not found");
-    }) as typeof execSync);
+    }) as typeof execFileSync);
 
     await expect(init({ yes: true, claude: true })).rejects.toThrow(
       /No supported Python command found.*not found/s,
