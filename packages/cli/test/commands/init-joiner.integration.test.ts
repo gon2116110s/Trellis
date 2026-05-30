@@ -25,17 +25,15 @@ vi.mock("inquirer", () => ({
 }));
 
 vi.mock("node:child_process", () => ({
-  execSync: vi.fn().mockImplementation((cmd: string) => {
-    const py = process.platform === "win32" ? "python" : "python3";
-    return cmd === `${py} --version` ? "Python 3.11.12" : "";
-  }),
+  execSync: vi.fn().mockReturnValue(""),
+  execFileSync: vi.fn().mockReturnValue("Python 3.11.12"),
 }));
 
 // === Imports ===
 
 import { init } from "../../src/commands/init.js";
 import { DIR_NAMES, FILE_NAMES, PATHS } from "../../src/constants/paths.js";
-import { execSync } from "node:child_process";
+import { execSync, execFileSync } from "node:child_process";
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 const noop = () => {};
@@ -50,10 +48,9 @@ describe("init() joiner onboarding", () => {
     vi.spyOn(console, "warn").mockImplementation(noop);
     vi.spyOn(console, "error").mockImplementation(noop);
     vi.mocked(execSync).mockClear();
-    vi.mocked(execSync).mockImplementation(((cmd: string) => {
-      const py = process.platform === "win32" ? "python" : "python3";
-      return cmd === `${py} --version` ? "Python 3.11.12" : "";
-    }) as typeof execSync);
+    vi.mocked(execSync).mockReturnValue("");
+    vi.mocked(execFileSync).mockClear();
+    vi.mocked(execFileSync).mockReturnValue("Python 3.11.12");
   });
 
   afterEach(() => {

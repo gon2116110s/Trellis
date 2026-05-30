@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -81,7 +81,10 @@ type PythonProbe = string | null | "sandbox-restricted";
 
 function detectPythonVersion(command: string): PythonProbe {
   try {
-    return execSync(`${command} --version`, {
+    const parts = command.split(/\s+/);
+    const exe = parts[0];
+    const args = [...parts.slice(1), "--version"];
+    return execFileSync(exe, args, {
       encoding: "utf-8",
       stdio: "pipe",
     }).trim();
@@ -889,7 +892,8 @@ async function handleReinit(
 
     try {
       const scriptPath = path.join(cwd, PATHS.SCRIPTS, "init_developer.py");
-      execSync(`${pythonCmd} "${scriptPath}" "${devName}"`, {
+      const pyParts = pythonCmd.split(/\s+/);
+      execFileSync(pyParts[0], [...pyParts.slice(1), scriptPath, devName], {
         cwd,
         stdio: "pipe",
       });
@@ -1814,10 +1818,15 @@ export async function init(options: InitOptions): Promise<void> {
   if (developerName) {
     try {
       const scriptPath = path.join(cwd, PATHS.SCRIPTS, "init_developer.py");
-      execSync(`${pythonCmd} "${scriptPath}" "${developerName}"`, {
-        cwd,
-        stdio: "pipe", // Silent
-      });
+      const pyParts = pythonCmd.split(/\s+/);
+      execFileSync(
+        pyParts[0],
+        [...pyParts.slice(1), scriptPath, developerName],
+        {
+          cwd,
+          stdio: "pipe", // Silent
+        },
+      );
     } catch {
       // Silent failure - user can run init_developer.py manually
     }
